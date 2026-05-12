@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gandha-Siri - Ultimate Sandalwood Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sandalwood-gradient { background: linear-gradient(135deg, #d48647 0%, #a55230 100%); }
+        .wood-dark { background-color: #5d4037; }
+        .alert-pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); } 50% { box-shadow: 0 0 0 20px rgba(220, 38, 38, 0); } }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .chatbot { position: fixed; bottom: 20px; right: 20px; width: 420px; max-height: 650px; background: white; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); z-index: 40; display: none; flex-direction: column; overflow: hidden; }
+        .chatbot.active { display: flex; }
+        .chat-messages { max-height: 380px; overflow-y: auto; padding: 16px; background: #f9fafb; }
+        .message { margin-bottom: 12px; padding: 12px 16px; border-radius: 16px; max-width: 90%; word-wrap: break-word; }
+        .message.user { background: #d48647; color: white; margin-left: auto; border-bottom-right-radius: 4px; }
+        .message.bot { background: white; color: #374151; margin-right: auto; border-bottom-left-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .volume-slider { -webkit-appearance: none; width: 100%; height: 8px; border-radius: 4px; background: #e5e7eb; outline: none; }
+        .volume-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #d48647; cursor: pointer; }
+        .speak-btn { cursor: pointer; padding: 6px 12px; border-radius: 8px; background: #f3f4f6; color: #6b7280; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; transition: all 0.2s; border: none; }
+        .speak-btn:hover { background: #d48647; color: white; }
+        .lang-btn { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .lang-btn.active { background: #d48647; color: white; border-color: #d48647; }
+        .lang-btn:not(.active) { background: white; color: #6b7280; border-color: #e5e7eb; }
+        .volume-control { position: fixed; bottom: 100px; right: 20px; z-index: 60; background: white; border-radius: 12px; padding: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; flex-direction: column; gap: 8px; min-width: 200px; }
+        .volume-control.active { display: flex; }
+        .contact-card { transition: all 0.2s; cursor: pointer; }
+        .contact-card:hover { transform: scale(1.02); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .database-badge { position: fixed; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); color: white; padding: 4px 8px; border-radius: 8px; font-size: 10px; z-index: 100; }
+        .robot-3d { width: 30px; height: 30px; position: relative; transform-style: preserve-3d; animation: rotate3d 8s linear infinite; }
+        .robot-3d.speaking { animation: rotate3d 8s linear infinite, speak 0.5s ease-in-out infinite; }
+        @keyframes rotate3d { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+        @keyframes speak { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        .robot-3d-face { position: absolute; width: 30px; height: 30px; background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); border: 2px solid #1e3a8a; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; }
+        .robot-3d-face:nth-child(1) { transform: translateZ(15px); }
+        .robot-3d-face:nth-child(2) { transform: rotateY(90deg) translateZ(15px); }
+        .robot-3d-face:nth-child(3) { transform: rotateY(180deg) translateZ(15px); }
+        .robot-3d-face:nth-child(4) { transform: rotateY(270deg) translateZ(15px); }
+    </style>
+</head>
+<body class="bg-orange-50">
+    <div class="database-badge">🗄️ localStorage | 💾 Data Saved Locally</div>
+
+    <header class="sandalwood-gradient text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-tree text-4xl text-green-400"></i>
+                    <div>
+                        <h1 id="appTitle" class="text-2xl font-bold">Gandha-Siri</h1>
+                        <p id="appSubtitle" class="text-sm text-orange-100">Ultimate Sandalwood Management System</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <button onclick="exportData()" id="exportBtn" class="bg-green-600 text-white px-3 py-2 rounded-full text-sm hover:bg-green-700"><i class="fas fa-download"></i> Export</button>
+                    <button onclick="toggleChatbot()" id="aiAssistantBtn" class="bg-blue-600 text-white px-3 py-2 rounded-full flex items-center space-x-2 hover:bg-blue-700 text-sm"><i class="fas fa-robot"></i><span>AI Assistant</span></button>
+                    <select id="langSelector" class="bg-orange-800 text-white px-3 py-1 rounded border border-orange-600 text-sm" onchange="changeUILanguage(this.value)">
+                        <option value="en">English</option>
+                        <option value="kn">ಕನ್ನಡ</option>
+                        <option value="hi">हिंदी</option>
+                    </select>
+                    <button id="sosBtn" class="bg-red-600 text-white px-4 py-2 rounded-full flex items-center space-x-2 alert-pulse font-bold text-sm" onclick="showPanic()"><i class="fas fa-exclamation-triangle"></i><span>SOS</span></button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="wood-dark text-white">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex space-x-1 overflow-x-auto text-sm">
+                <button onclick="showPage('home')" class="nav-btn flex items-center space-x-2 px-4 py-3 bg-orange-600"><i class="fas fa-home"></i><span id="navHome">Home</span></button>
+                <button onclick="showPage('register')" class="nav-btn flex items-center space-x-2 px-4 py-3 hover:bg-orange-700"><i class="fas fa-plus-circle"></i><span id="navRegister">Register Tree</span></button>
+                <button onclick="showPage('trees')" class="nav-btn flex items-center space-x-2 px-4 py-3 hover:bg-orange-700"><i class="fas fa-map-marked-alt"></i><span id="navTrees">My Trees & Map</span></button>
+                <button onclick="showPage('tracking')" class="nav-btn flex items-center space-x-2 px-4 py-3 hover:bg-orange-700"><i class="fas fa-search-location"></i><span id="navTracking">Theft Tracking</span></button>
+                <button onclick="showPage('emergency')" class="nav-btn flex items-center space-x-2 px-4 py-3 hover:bg-orange-700"><i class="fas fa-phone-alt"></i><span id="navEmergency">Emergency Contacts</span></button>
+                <button onclick="showPage('alerts')" class="nav-btn flex items-center space-x-2 px-4 py-3 hover:bg-orange-700"><i class="fas fa-bell"></i><span id="navAlerts">Alert History</span></button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <div id="home" class="page-content fade-in">
+            <div class="sandalwood-gradient text-white rounded-2xl p-8 mb-6 shadow-lg">
+                <h2 id="welcomeTitle" class="text-3xl font-bold mb-4">Welcome to Gandha-Siri</h2>
+                <p id="welcomeSubtitle" class="text-lg text-orange-100 mb-4">Complete Sandalwood Farm Management & Anti-Theft System</p>
+                <div class="bg-white bg-opacity-20 rounded-lg p-4 mb-4">
+                    <p id="completeSolution" class="text-sm"><i class="fas fa-info-circle mr-2"></i><strong>Complete Solution:</strong> Tree registration, GPS tracking, theft detection, emergency alerts, multilingual AI assistant - all in one app!</p>
+                </div>
+                <div class="flex flex-wrap gap-4">
+                    <button onclick="showPage('register')" id="registerNewTreeBtn" class="bg-white text-orange-700 px-6 py-3 rounded-lg font-semibold"><i class="fas fa-tree"></i> Register New Tree</button>
+                    <button onclick="showPage('tracking')" id="theftDetectionBtn" class="bg-orange-700 text-white border-2 border-white px-6 py-3 rounded-lg font-semibold"><i class="fas fa-shield-alt"></i> Theft Detection</button>
+                    <button onclick="toggleChatbot()" id="askAiBtn" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold"><i class="fas fa-robot"></i> Ask AI Assistant</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-xl p-4 shadow-md"><div class="flex items-center space-x-3"><div class="bg-orange-100 p-2 rounded-lg"><i class="fas fa-tree text-xl text-orange-700"></i></div><div><p class="text-2xl font-bold text-amber-900" id="treeCount">0</p><p id="treesRegisteredLabel" class="text-sm text-gray-600">Trees Registered</p></div></div></div>
+                <div class="bg-white rounded-xl p-4 shadow-md"><div class="flex items-center space-x-3"><div class="bg-green-100 p-2 rounded-lg"><i class="fas fa-check-circle text-xl text-green-700"></i></div><div><p class="text-2xl font-bold text-amber-900" id="safeCount">0</p><p id="treesSafeLabel" class="text-sm text-gray-600">Trees Safe</p></div></div></div>
+                <div class="bg-white rounded-xl p-4 shadow-md"><div class="flex items-center space-x-3"><div class="bg-red-100 p-2 rounded-lg"><i class="fas fa-exclamation-triangle text-xl text-red-700"></i></div><div><p class="text-2xl font-bold text-amber-900" id="alertCount">0</p><p id="activeAlertsLabel" class="text-sm text-gray-600">Active Alerts</p></div></div></div>
+                <div class="bg-white rounded-xl p-4 shadow-md"><div class="flex items-center space-x-3"><div class="bg-blue-100 p-2 rounded-lg"><i class="fas fa-robot text-xl text-blue-700"></i></div><div><p class="text-2xl font-bold text-amber-900">AI</p><p id="assistantActiveLabel" class="text-sm text-gray-600">Assistant Active</p></div></div></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-orange-500 text-white p-3 rounded-lg"><i class="fas fa-qrcode text-2xl"></i></div><div><h3 id="feature1Title" class="text-xl font-semibold text-amber-900 mb-2">Unique Tree ID</h3><p id="feature1Desc" class="text-gray-600 text-sm">Every tree gets unique ID with QR code for instant identification</p></div></div></div>
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-blue-600 text-white p-3 rounded-lg"><i class="fas fa-map-marker-alt text-2xl"></i></div><div><h3 id="feature2Title" class="text-xl font-semibold text-amber-900 mb-2">GPS Tracking</h3><p id="feature2Desc" class="text-gray-600 text-sm">Precise location coordinates for each tree with visual farm map</p></div></div></div>
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-red-500 text-white p-3 rounded-lg"><i class="fas fa-bell text-2xl"></i></div><div><h3 id="feature3Title" class="text-xl font-semibold text-amber-900 mb-2">Theft Detection</h3><p id="feature3Desc" class="text-gray-600 text-sm">Daily check system identifies exactly which tree is missing</p></div></div></div>
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-green-600 text-white p-3 rounded-lg"><i class="fas fa-phone-alt text-2xl"></i></div><div><h3 id="feature4Title" class="text-xl font-semibold text-amber-900 mb-2">Emergency Contacts</h3><p id="feature4Desc" class="text-gray-600 text-sm">Location-based police & forest department contacts</p></div></div></div>
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-purple-600 text-white p-3 rounded-lg"><i class="fas fa-language text-2xl"></i></div><div><h3 id="feature5Title" class="text-xl font-semibold text-amber-900 mb-2">Multilingual AI</h3><p id="feature5Desc" class="text-gray-600 text-sm">AI assistant speaks Kannada, Hindi with text-to-speech</p></div></div></div>
+                <div class="bg-white rounded-xl p-6 shadow-md"><div class="flex items-start space-x-4"><div class="bg-yellow-500 text-white p-3 rounded-lg"><i class="fas fa-shield-alt text-2xl"></i></div><div><h3 id="feature6Title" class="text-xl font-semibold text-amber-900 mb-2">Complete Protection</h3><p id="feature6Desc" class="text-gray-600 text-sm">All-in-one solution for sandalwood farm management</p></div></div></div>
+            </div>
+        </div>
+
+        <div id="register" class="page-content hidden fade-in">
+            <h2 id="registerTitle" class="text-2xl font-bold text-amber-900 mb-6">Register New Tree</h2>
+            <form id="treeForm" class="bg-white rounded-xl shadow-md p-6 space-y-6" onsubmit="saveTree(event)">
+                <div><label id="photoLabel" class="block text-sm font-medium text-gray-700 mb-2">Tree Photo</label><input type="file" accept="image/*" id="treePhoto" onchange="previewPhoto(event)"><img id="photoPreview" class="mt-4 max-w-xs rounded-lg hidden"></div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4"><div><label id="girthLabel" class="block text-sm font-medium text-gray-700 mb-1">Girth (cm)</label><input type="number" step="0.1" id="girth" required class="w-full px-3 py-2 border rounded-lg"></div><div><label id="heightLabel" class="block text-sm font-medium text-gray-700 mb-1">Height (m)</label><input type="number" step="0.1" id="height" required class="w-full px-3 py-2 border rounded-lg"></div><div><label id="ageLabel" class="block text-sm font-medium text-gray-700 mb-1">Age (years)</label><input type="number" id="age" required class="w-full px-3 py-2 border rounded-lg"></div></div>
+                <div><button type="button" onclick="getLocation()" id="getGpsBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-map-marker-alt mr-2"></i>Get GPS Location</button><div class="grid grid-cols-2 gap-4 mt-3"><input type="text" id="latitude" placeholder="Latitude" class="px-3 py-2 border rounded-lg" readonly><input type="text" id="longitude" placeholder="Longitude" class="px-3 py-2 border rounded-lg" readonly></div></div>
+                <div><label id="landmarkLabel" class="block text-sm font-medium text-gray-700 mb-1">Landmark</label><input type="text" id="landmark" placeholder="e.g., Near mango tree" class="w-full px-3 py-2 border rounded-lg"></div>
+                <button type="submit" id="saveTreeBtn" class="w-full bg-orange-600 text-white py-3 rounded-lg font-semibold">Save Tree</button>
+            </form>
+        </div>
+
+        <div id="trees" class="page-content hidden fade-in"><h2 id="myTreesTitle" class="text-2xl font-bold text-amber-900 mb-4">My Trees</h2><div id="treesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div></div>
+
+        <div id="tracking" class="page-content hidden fade-in">
+            <h2 id="trackingTitle" class="text-2xl font-bold text-amber-900 mb-4">Theft Detection</h2>
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h3 id="verifyTitle" class="text-lg font-semibold text-amber-900 mb-4">Verify Tree Presence</h3>
+                <div id="theftCheckList" class="space-y-3"></div>
+                <button onclick="markTheftCheckComplete()" id="completeCheckBtn" class="mt-4 w-full bg-green-600 text-white py-3 rounded-lg font-semibold">Complete Check</button>
+            </div>
+            <div id="stolenAlert" class="hidden bg-red-50 border-2 border-red-500 rounded-xl p-6 mt-6">
+                <h3 id="stolenTitle" class="text-xl font-bold text-red-700">TREE(S) REPORTED STOLEN!</h3>
+                <div id="stolenTreesList" class="mt-3"></div>
+            </div>
+        </div>
+
+        <div id="emergency" class="page-content hidden fade-in">
+            <h2 id="emergencyTitle" class="text-2xl font-bold text-amber-900 mb-4">Emergency Contacts</h2>
+            <select id="areaSelector" class="w-full px-3 py-2 border rounded-lg mb-4" onchange="updateEmergencyContacts()">
+                <option value="">-- Select Area --</option>
+                <option value="bangalore">Bengaluru</option>
+                <option value="mysore">Mysuru</option>
+                <option value="other">Other Area</option>
+            </select>
+            <div id="manualContactArea" class="hidden mb-4 p-4 bg-gray-50 rounded-lg">
+                <h3 id="manualContactTitle" class="font-semibold mb-2">Enter Your Local Contacts:</h3>
+                <input type="text" id="manualPoliceName" placeholder="Police Station Name" class="w-full px-3 py-2 border rounded-lg mb-2">
+                <input type="text" id="manualPolicePhone" placeholder="Police Phone Number" class="w-full px-3 py-2 border rounded-lg mb-2">
+                <input type="text" id="manualForestName" placeholder="Forest Office Name" class="w-full px-3 py-2 border rounded-lg mb-2">
+                <input type="text" id="manualForestPhone" placeholder="Forest Phone Number" class="w-full px-3 py-2 border rounded-lg mb-2">
+                <button onclick="addManualContacts()" id="saveContactsBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg">Save Contacts</button>
+            </div>
+            <div id="emergencyContacts" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <div class="mt-6 bg-orange-50 rounded-xl p-6">
+                <h3 id="stateLevelTitle" class="text-lg font-semibold text-amber-900 mb-4">State-Level Emergency Numbers</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="contact-card bg-white p-4 rounded-lg border-l-4 border-red-500 cursor-pointer" onclick="callNumber('100')"><h4 class="font-bold text-red-700">Police Emergency</h4><p class="text-2xl font-bold text-amber-900">100</p></div>
+                    <div class="contact-card bg-white p-4 rounded-lg border-l-4 border-green-500 cursor-pointer" onclick="callNumber('1926')"><h4 class="font-bold text-green-700">Forest Helpline</h4><p class="text-2xl font-bold text-amber-900">1926</p></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="alerts" class="page-content hidden fade-in"><div class="flex justify-between items-center mb-6"><h2 id="alertHistoryTitle" class="text-2xl font-bold text-amber-900">Alert History</h2><button onclick="clearAllAlerts()" id="clearAlertsBtn" class="text-red-600 text-sm">Clear All</button></div><div id="alertsContainer" class="space-y-4"></div></div>
+    </main>
+
+    <footer class="wood-dark text-white py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p id="footerText" class="text-sm">2026 Gandha-Siri - Ultimate Sandalwood Management System</p>
+            <p id="footerSubtext" class="text-xs text-orange-300 mt-1">Complete Protection for Karnataka's Sandalwood Heritage</p>
+        </div>
+    </footer>
+
+    <div id="panicModal" class="modal" style="display: none;">
+        <div class="bg-red-600 text-white rounded-2xl p-6 max-w-md w-full mx-4">
+            <div class="text-center"><i class="fas fa-exclamation-triangle text-5xl mb-3 animate-pulse"></i><h2 id="panicTitle" class="text-2xl font-bold">EMERGENCY ALERT</h2><p id="panicSubtitle" class="text-red-100 mt-1">Theft or suspicious activity detected!</p></div>
+            <div class="space-y-3 mt-4">
+                <button onclick="sendLocationAlert('police')" id="alertPoliceBtn" class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold"><i class="fas fa-phone-alt mr-2"></i>Alert Local Police</button>
+                <button onclick="sendLocationAlert('forest')" id="alertForestBtn" class="w-full bg-green-600 text-white py-3 rounded-xl font-semibold"><i class="fas fa-tree mr-2"></i>Alert Forest Department</button>
+                <button onclick="sendLocationAlert('neighbors')" id="alertNeighborsBtn" class="w-full bg-orange-500 text-white py-3 rounded-xl font-semibold"><i class="fas fa-users mr-2"></i>Alert Neighbor Farmers</button>
+                <button onclick="hidePanic()" id="closeFalseBtn" class="w-full bg-gray-600 text-white py-2 rounded-xl text-sm">Close (False Alarm)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="volumeControlPanel" class="volume-control"><div class="flex justify-between items-center"><span><i class="fas fa-volume-up mr-2"></i><span id="volumeLabel">Alert Volume</span></span><button onclick="stopAlertSound()" id="stopBtn" class="text-red-600 text-sm">Stop</button></div><input type="range" id="volumeSliderControl" min="0" max="100" value="70" class="volume-slider"><div class="text-center text-sm"><span id="volumePercent">70</span>%</div></div>
+
+    <!-- AI Chatbot -->
+    <div id="chatbot" class="chatbot">
+        <div class="sandalwood-gradient text-white p-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2"><i class="fas fa-robot"></i><span id="chatbotTitle" class="font-semibold">AI Assistant</span></div>
+            <button onclick="toggleChatbot()" class="text-white"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="bg-gray-100 p-3 flex justify-center space-x-2">
+            <button onclick="setBotLanguage('kn')" id="btn-kn" class="lang-btn active">ಕನ್ನಡ</button>
+            <button onclick="setBotLanguage('hi')" id="btn-hi" class="lang-btn">हिंदी</button>
+        </div>
+        <div id="chatMessages" class="chat-messages custom-scrollbar">
+            <div class="message bot">
+                <p id="welcomeMessage">ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ ಗಂಧದ ಮರ ಸಹಾಯಕ. ಮರ ನೋಂದಣಿ, ಕಳ್ಳತನ ಪತ್ತೆ, ತುರ್ತು ಸಂಪರ್ಕಗಳ ಬಗ್ಗೆ ಕೇಳಿ!</p>
+                <button onclick="speakText(document.querySelector('#chatMessages .message.bot p').innerText)" class="speak-btn"><i class="fas fa-volume-up"></i> <span id="listenBtn">Listen</span></button>
+            </div>
+        </div>
+        <div class="p-4 border-t bg-white">
+            <div class="flex space-x-2"><input type="text" id="chatInput" placeholder="Ask about sandalwood farming..." class="flex-1 px-3 py-2 border rounded-lg"><button onclick="sendMessage()" class="bg-orange-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-paper-plane"></i></button></div>
+        </div>
+    </div>
+
+    <button onclick="toggleChatbot()" id="chatToggle" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-lg z-30"><i class="fas fa-robot text-2xl"></i></button>
+
+    <script>
+        // Data storage - localStorage only
+        let trees = JSON.parse(localStorage.getItem('gandha_trees') || '[]');
+        let alerts = JSON.parse(localStorage.getItem('gandha_alerts') || '[]');
+        let treeChecks = {};
+        let stolenTrees = [];
+        let botLanguage = 'kn';
+        let uiLanguage = 'en';
+        let currentAlertSound = null;
+        let currentVolume = 0.7;
+        let alertTimeout = null;
+
+        // ============ COMPLETE UI TRANSLATIONS ============
+        const uiTranslations = {
+            en: {
+                appTitle: 'Gandha-Siri', appSubtitle: 'Ultimate Sandalwood Management System',
+                exportBtn: 'Export', aiAssistantBtn: 'AI Assistant', sosBtn: 'SOS',
+                navHome: 'Home', navRegister: 'Register Tree', navTrees: 'My Trees & Map', navTracking: 'Theft Tracking', navEmergency: 'Emergency Contacts', navAlerts: 'Alert History',
+                welcomeTitle: 'Welcome to Gandha-Siri', welcomeSubtitle: 'Complete Sandalwood Farm Management & Anti-Theft System',
+                completeSolution: 'Complete Solution: Tree registration, GPS tracking, theft detection, emergency alerts, multilingual AI assistant - all in one app!',
+                registerNewTreeBtn: 'Register New Tree', theftDetectionBtn: 'Theft Detection', askAiBtn: 'Ask AI Assistant',
+                treesRegisteredLabel: 'Trees Registered', treesSafeLabel: 'Trees Safe', activeAlertsLabel: 'Active Alerts', assistantActiveLabel: 'Assistant Active',
+                feature1Title: 'Unique Tree ID', feature1Desc: 'Every tree gets unique ID with QR code for instant identification',
+                feature2Title: 'GPS Tracking', feature2Desc: 'Precise location coordinates for each tree with visual farm map',
+                feature3Title: 'Theft Detection', feature3Desc: 'Daily check system identifies exactly which tree is missing',
+                feature4Title: 'Emergency Contacts', feature4Desc: 'Location-based police & forest department contacts',
+                feature5Title: 'Multilingual AI', feature5Desc: 'AI assistant speaks Kannada, Hindi with text-to-speech',
+                feature6Title: 'Complete Protection', feature6Desc: 'All-in-one solution for sandalwood farm management',
+                registerTitle: 'Register New Tree', photoLabel: 'Tree Photo', girthLabel: 'Girth (cm)', heightLabel: 'Height (m)', ageLabel: 'Age (years)',
+                getGpsBtn: 'Get GPS Location', landmarkLabel: 'Landmark', saveTreeBtn: 'Save Tree',
+                myTreesTitle: 'My Trees', trackingTitle: 'Theft Detection', verifyTitle: 'Verify Tree Presence', completeCheckBtn: 'Complete Check',
+                stolenTitle: 'TREE(S) REPORTED STOLEN!', emergencyTitle: 'Emergency Contacts', manualContactTitle: 'Enter Your Local Contacts:',
+                saveContactsBtn: 'Save Contacts', stateLevelTitle: 'State-Level Emergency Numbers',
+                alertHistoryTitle: 'Alert History', clearAlertsBtn: 'Clear All', footerText: '2026 Gandha-Siri - Ultimate Sandalwood Management System',
+                footerSubtext: 'Complete Protection for Karnataka\'s Sandalwood Heritage',
+                panicTitle: 'EMERGENCY ALERT', panicSubtitle: 'Theft or suspicious activity detected!',
+                alertPoliceBtn: 'Alert Local Police', alertForestBtn: 'Alert Forest Department', alertNeighborsBtn: 'Alert Neighbor Farmers',
+                closeFalseBtn: 'Close (False Alarm)', volumeLabel: 'Alert Volume', stopBtn: 'Stop', chatbotTitle: 'AI Assistant', listenBtn: 'Listen'
+            },
+            kn: {
+                appTitle: 'ಗಂಧ-ಸಿರಿ', appSubtitle: 'ಅಲ್ಟಿಮೇಟ್ ಗಂಧದ ಮರ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ',
+                exportBtn: 'ರಫ್ತು', aiAssistantBtn: 'AI ಸಹಾಯಕ', sosBtn: 'SOS',
+                navHome: 'ಮುಖಪುಟ', navRegister: 'ಮರ ನೋಂದಣಿ', navTrees: 'ನನ್ನ ಮರಗಳು ಮತ್ತು ನಕ್ಷೆ', navTracking: 'ಕಳ್ಳತನ ಟ್ರ್ಯಾಕಿಂಗ್', navEmergency: 'ತುರ್ತು ಸಂಪರ್ಕಗಳು', navAlerts: 'ಎಚ್ಚರಿಕೆ ಇತಿಹಾಸ',
+                welcomeTitle: 'ಗಂಧ-ಸಿರಿಗೆ ಸ್ವಾಗತ', welcomeSubtitle: 'ಸಂಪೂರ್ಣ ಗಂಧದ ಮರ ಫಾರ್ಮ್ ನಿರ್ವಹಣೆ ಮತ್ತು ಕಳ್ಳತನ ವಿರೋಧಿ ವ್ಯವಸ್ಥೆ',
+                completeSolution: 'ಸಂಪೂರ್ಣ ಪರಿಹಾರ: ಮರ ನೋಂದಣಿ, GPS ಟ್ರ್ಯಾಕಿಂಗ್, ಕಳ್ಳತನ ಪತ್ತೆ, ತುರ್ತು ಎಚ್ಚರಿಕೆಗಳು, ಬಹುಭಾಷಾ AI ಸಹಾಯಕ - ಎಲ್ಲವೂ ಒಂದೇ ಅಪ್ಲಿಕೇಶನ್ನಲ್ಲಿ!',
+                registerNewTreeBtn: 'ಹೊಸ ಮರ ನೋಂದಣಿ', theftDetectionBtn: 'ಕಳ್ಳತನ ಪತ್ತೆ', askAiBtn: 'AI ಸಹಾಯಕ ಕೇಳಿ',
+                treesRegisteredLabel: 'ನೋಂದಾಯಿತ ಮರಗಳು', treesSafeLabel: 'ಸುರಕ್ಷಿತ ಮರಗಳು', activeAlertsLabel: 'ಸಕ್ರಿಯ ಎಚ್ಚರಿಕೆಗಳು', assistantActiveLabel: 'ಸಹಾಯಕ ಸಕ್ರಿಯ',
+                feature1Title: 'ವಿಶಿಷ್ಟ ಮರ ID', feature1Desc: 'ಪ್ರತಿ ಮರಕ್ಕೆ ವಿಶಿಷ್ಟ ID ಮತ್ತು ತಕ್ಷಣ ಗುರುತಿಸಲು QR ಕೋಡ್',
+                feature2Title: 'GPS ಟ್ರ್ಯಾಕಿಂಗ್', feature2Desc: 'ಪ್ರತಿ ಮರಕ್ಕೆ ನಿಖರವಾದ ಸ್ಥಳ ನಿರ್ದೇಶಾಂಕಗಳು ಮತ್ತು ದೃಶ್ಯ ಫಾರ್ಮ್ ನಕ್ಷೆ',
+                feature3Title: 'ಕಳ್ಳತನ ಪತ್ತೆ', feature3Desc: 'ದೈನಂದಿನ ಪರಿಶೀಲನಾ ವ್ಯವಸ್ಥೆಯು ಯಾವ ಮರ ಕಣ್ಮರೆಯಾಗಿದೆ ಎಂದು ಗುರುತಿಸುತ್ತದೆ',
+                feature4Title: 'ತುರ್ತು ಸಂಪರ್ಕಗಳು', feature4Desc: 'ಸ್ಥಳ-ಆಧಾರಿತ ಪೊಲೀಸ್ ಮತ್ತು ಅರಣ್ಯ ಇಲಾಖೆ ಸಂಪರ್ಕಗಳು',
+                feature5Title: 'ಬಹುಭಾಷಾ AI', feature5Desc: 'AI ಸಹಾಯಕ ಕನ್ನಡ, ಹಿಂದಿ ಯಲ್ಲಿ ಮಾತನಾಡುತ್ತದೆ',
+                feature6Title: 'ಸಂಪೂರ್ಣ ರಕ್ಷಣೆ', feature6Desc: 'ಗಂಧದ ಮರ ಫಾರ್ಮ್ ನಿರ್ವಹಣೆ ಮತ್ತು ಭದ್ರತೆಗಾಗಿ ಎಲ್ಲಾ-ಒಂದೇ ಪರಿಹಾರ',
+                registerTitle: 'ಹೊಸ ಮರ ನೋಂದಣಿ', photoLabel: 'ಮರದ ಫೋಟೋ', girthLabel: 'ಸುತ್ತಳತೆ (ಸೆಂಮೀ)', heightLabel: 'ಎತ್ತರ (ಮೀಟರ್)', ageLabel: 'ವಯಸ್ಸು (ವರ್ಷಗಳು)',
+                getGpsBtn: 'GPS ಸ್ಥಳ ಪಡೆಯಿರಿ', landmarkLabel: 'ಹತ್ತಿರದ ಗುರುತು', saveTreeBtn: 'ಮರ ಉಳಿಸಿ',
+                myTreesTitle: 'ನನ್ನ ಮರಗಳು', trackingTitle: 'ಕಳ್ಳತನ ಪತ್ತೆ', verifyTitle: 'ಮರದ ಉಪಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಿ', completeCheckBtn: 'ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಿ',
+                stolenTitle: 'ಮರ(ಗಳು) ಕಳವು ವರದಿಯಾಗಿದೆ!', emergencyTitle: 'ತುರ್ತು ಸಂಪರ್ಕಗಳು', manualContactTitle: 'ನಿಮ್ಮ ಸ್ಥಳೀಯ ಸಂಪರ್ಕಗಳನ್ನು ನಮೂದಿಸಿ:',
+                saveContactsBtn: 'ಸಂಪರ್ಕಗಳನ್ನು ಉಳಿಸಿ', stateLevelTitle: 'ರಾಜ್ಯ ಮಟ್ಟದ ತುರ್ತು ಸಂಖ್ಯೆಗಳು',
+                alertHistoryTitle: 'ಎಚ್ಚರಿಕೆ ಇತಿಹಾಸ', clearAlertsBtn: 'ಎಲ್ಲಾ ಅಳಿಸಿ', footerText: '೨೦೨೬ ಗಂಧ-ಸಿರಿ - ಗಂಧದ ಮರ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ',
+                footerSubtext: 'ಕರ್ನಾಟಕದ ಗಂಧದ ಮರದ ಪರಂಪರೆಗೆ ಸಂಪೂರ್ಣ ರಕ್ಷಣೆ',
+                panicTitle: 'ತುರ್ತು ಎಚ್ಚರಿಕೆ', panicSubtitle: 'ಕಳ್ಳತನ ಅಥವಾ ಅನುಮಾನಾಸ್ಪದ ಚಟುವಟಿಕೆ ಪತ್ತೆಯಾಗಿದೆ!',
+                alertPoliceBtn: 'ಸ್ಥಳೀಯ ಪೊಲೀಸರಿಗೆ ಎಚ್ಚರಿಸಿ', alertForestBtn: 'ಅರಣ್ಯ ಇಲಾಖೆಗೆ ಎಚ್ಚರಿಸಿ', alertNeighborsBtn: 'ನೆರೆಯ ರೈತರಿಗೆ ಎಚ್ಚರಿಸಿ',
+                closeFalseBtn: 'ಮುಚ್ಚಿರಿ (ಸುಳ್ಳು ಎಚ್ಚರಿಕೆ)', volumeLabel: 'ಎಚ್ಚರಿಕೆ ಧ್ವನಿ', stopBtn: 'ನಿಲ್ಲಿಸಿ', chatbotTitle: 'AI ಸಹಾಯಕ', listenBtn: 'ಕೇಳಿ'
+            },
+            hi: {
+                appTitle: 'गंध-सिरी', appSubtitle: 'अल्टीमेट चंदन प्रबंधन प्रणाली',
+                exportBtn: 'निर्यात', aiAssistantBtn: 'AI सहायक', sosBtn: 'SOS',
+                navHome: 'होम', navRegister: 'पेड़ पंजीकरण', navTrees: 'मेरे पेड़ और नक्शा', navTracking: 'चोरी ट्रैकिंग', navEmergency: 'आपातकालीन संपर्क', navAlerts: 'अलर्ट इतिहास',
+                welcomeTitle: 'गंध-सिरी में आपका स्वागत है', welcomeSubtitle: 'पूर्ण चंदन खेत प्रबंधन और चोरी विरोधी प्रणाली',
+                completeSolution: 'संपूर्ण समाधान: पेड़ पंजीकरण, GPS ट्रैकिंग, चोरी का पता लगाना, आपातकालीन अलर्ट, बहुभाषी AI सहायक - सब एक ऐप में!',
+                registerNewTreeBtn: 'नया पेड़ पंजीकृत करें', theftDetectionBtn: 'चोरी का पता लगाएं', askAiBtn: 'AI सहायक से पूछें',
+                treesRegisteredLabel: 'पंजीकृत पेड़', treesSafeLabel: 'सुरक्षित पेड़', activeAlertsLabel: 'सक्रिय अलर्ट', assistantActiveLabel: 'सहायक सक्रिय',
+                feature1Title: 'अद्वितीय पेड़ ID', feature1Desc: 'प्रत्येक पेड़ को अद्वितीय ID और तत्काल पहचान के लिए QR कोड मिलता है',
+                feature2Title: 'GPS ट्रैकिंग', feature2Desc: 'प्रत्येक पेड़ के लिए सटीक स्थान निर्देशांक और दृश्य खेत नक्शा',
+                feature3Title: 'चोरी का पता लगाना', feature3Desc: 'दैनिक जांच प्रणाली बताती है कि कौन सा पेड़ गायब है',
+                feature4Title: 'आपातकालीन संपर्क', feature4Desc: 'स्थान-आधारित पुलिस और वन विभाग संपर्क',
+                feature5Title: 'बहुभाषी AI', feature5Desc: 'AI सहायक कन्नड़, हिंदी में बात करता है',
+                feature6Title: 'पूर्ण सुरक्षा', feature6Desc: 'चंदन खेत प्रबंधन और सुरक्षा के लिए ऑल-इन-वन समाधान',
+                registerTitle: 'नया पेड़ पंजीकृत करें', photoLabel: 'पेड़ का फोटो', girthLabel: 'घेरा (सेमी)', heightLabel: 'ऊंचाई (मीटर)', ageLabel: 'उम्र (वर्ष)',
+                getGpsBtn: 'GPS स्थान प्राप्त करें', landmarkLabel: 'लैंडमार्क', saveTreeBtn: 'पेड़ सेव करें',
+                myTreesTitle: 'मेरे पेड़', trackingTitle: 'चोरी का पता लगाएं', verifyTitle: 'पेड़ की उपस्थिति जांचें', completeCheckBtn: 'जांच पूर्ण करें',
+                stolenTitle: 'पेड़ की चोरी की सूचना मिली!', emergencyTitle: 'आपातकालीन संपर्क', manualContactTitle: 'अपने स्थानीय संपर्क दर्ज करें:',
+                saveContactsBtn: 'संपर्क सहेजें', stateLevelTitle: 'राज्य स्तरीय आपातकालीन नंबर',
+                alertHistoryTitle: 'अलर्ट इतिहास', clearAlertsBtn: 'सभी साफ़ करें', footerText: '2026 गंध-सिरी - अल्टीमेट चंदन प्रबंधन प्रणाली',
+                footerSubtext: 'कर्नाटक की चंदन विरासत के लिए पूर्ण सुरक्षा',
+                panicTitle: 'आपातकालीन अलर्ट', panicSubtitle: 'चोरी का पता चला!',
+                alertPoliceBtn: 'पुलिस को अलर्ट करें', alertForestBtn: 'वन विभाग को अलर्ट करें', alertNeighborsBtn: 'पड़ोसी किसानों को अलर्ट करें',
+                closeFalseBtn: 'बंद करें', volumeLabel: 'अलर्ट वॉल्यूम', stopBtn: 'बंद करें', chatbotTitle: 'AI सहायक', listenBtn: 'सुनें'
+            }
+        };
+
+        const areaContacts = {
+            bangalore: [{ name: 'Bengaluru City Police', phone: '080-22942222', type: 'police' }, { name: 'Bengaluru Forest Division', phone: '080-22201980', type: 'forest' }],
+            mysore: [{ name: 'Mysuru City Police', phone: '0821-2444800', type: 'police' }, { name: 'Mysuru Forest Division', phone: '0821-2481811', type: 'forest' }]
+        };
+
+        // Bot responses
+        const botResponses = {
+            kn: { welcome: "ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ ಗಂಧದ ಮರ ಸಹಾಯಕ. ಮರ ನೋಂದಣಿ, ಕಳ್ಳತನ ಪತ್ತೆ, ತುರ್ತು ಸಂಪರ್ಕಗಳ ಬಗ್ಗೆ ಕೇಳಿ!", register: "ಮರ ನೋಂದಣಿಗೆ: ಮರ ನೋಂದಣಿ ಪುಟಕ್ಕೆ ಹೋಗಿ, ಫೋಟೋ, ಸುತ್ತಳತೆ, ಎತ್ತರ, ವಯಸ್ಸು ಮತ್ತು GPS ಸ್ಥಳ ನಮೂದಿಸಿ.", theft: "ಕಳ್ಳತನ ಪತ್ತೆಗೆ: ಕಳ್ಳತನ ಟ್ರ್ಯಾಕಿಂಗ್ ಪುಟಕ್ಕೆ ಹೋಗಿ, ಪ್ರತಿ ಮರವನ್ನು ಇರುವುದು/ಕಣ್ಮರೆ ಎಂದು ಗುರುತಿಸಿ.", emergency: "ತುರ್ತು ಪರಿಸ್ಥಿತಿಗಳಿಗೆ: SOS ಬಟನ್ ಒತ್ತಿರಿ ಅಥವಾ ತುರ್ತು ಸಂಪರ್ಕಗಳ ಪುಟ ನೋಡಿ." },
+            hi: { welcome: "नमस्ते! मैं आपका चंदन सहायक हूं। पेड़ पंजीकरण, चोरी का पता लगाने, आपातकालीन संपर्क के बारे में पूछें!", register: "पेड़ पंजीकरण के लिए: पेड़ पंजीकरण पृष्ठ पर जाएं, फोटो, घेरा, ऊंचाई, उम्र और GPS स्थान भरें।", theft: "चोरी का पता लगाने के लिए: चोरी ट्रैकिंग पृष्ठ पर जाएं, प्रत्येक पेड़ को मौजूद/गायब के रूप में चिह्नित करें।", emergency: "आपातकाल के लिए: SOS बटन दबाएं या आपातकालीन संपर्क पृष्ठ देखें।" }
+        };
+
+        function changeUILanguage(lang) {
+            uiLanguage = lang;
+            const t = uiTranslations[lang];
+            for (let key in t) {
+                let el = document.getElementById(key);
+                if (el) el.textContent = t[key];
+            }
+            const chatInput = document.getElementById('chatInput');
+            if (chatInput) {
+                chatInput.placeholder = lang === 'kn' ? 'ಗಂಧದ ಮರದ ಬಗ್ಗೆ ಕೇಳಿ...' : (lang === 'hi' ? 'चंदन के बारे में पूछें...' : 'Ask about sandalwood farming...');
+            }
+        }
+
+        function showPage(page) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+            document.getElementById(page).classList.remove('hidden');
+            if (page === 'trees') renderTrees();
+            if (page === 'tracking') renderTheftCheck();
+            if (page === 'alerts') renderAlerts();
+        }
+
+        // ============ GOOGLE TRANSLATE TTS - WORKS ON ALL DEVICES ============
+        function speakText(text) {
+            if (!text) return;
+            
+            console.log('Speaking:', text, 'in language:', botLanguage);
+            
+            // Show speaking animation on robot
+            const robot = document.getElementById('chatbotRobot');
+            if (robot) robot.classList.add('speaking');
+            
+            // Use Google Translate TTS
+            let langCode = '';
+            if (botLanguage === 'kn') {
+                langCode = 'kn';
+            } else if (botLanguage === 'hi') {
+                langCode = 'hi';
+            } else {
+                langCode = 'en';
+            }
+            
+            const audio = new Audio();
+            audio.src = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${langCode}&client=tw-ob`;
+            
+            audio.onended = function() {
+                if (robot) robot.classList.remove('speaking');
+                console.log('Speech completed');
+            };
+            
+            audio.onerror = function() {
+                if (robot) robot.classList.remove('speaking');
+                console.log('Speech error, trying fallback');
+                // Fallback to browser speech
+                speakWithBrowserTTS(text);
+            };
+            
+            audio.play().catch(function(error) {
+                console.log('Audio play error:', error);
+                if (robot) robot.classList.remove('speaking');
+                speakWithBrowserTTS(text);
+            });
+        }
+        
+        function speakWithBrowserTTS(text) {
+            if (!window.speechSynthesis) return;
+            
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            if (botLanguage === 'kn') {
+                utterance.lang = 'kn-IN';
+            } else if (botLanguage === 'hi') {
+                utterance.lang = 'hi-IN';
+            } else {
+                utterance.lang = 'en-US';
+            }
+            
+            utterance.rate = 0.9;
+            utterance.pitch = 1;
+            
+            const robot = document.getElementById('chatbotRobot');
+            if (robot) robot.classList.add('speaking');
+            
+            utterance.onend = function() {
+                if (robot) robot.classList.remove('speaking');
+            };
+            
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function toggleChatbot() {
+            const chatbot = document.getElementById('chatbot');
+            const toggle = document.getElementById('chatToggle');
+            if (chatbot.classList.contains('active')) {
+                chatbot.classList.remove('active');
+                toggle.classList.remove('hidden');
+            } else {
+                chatbot.classList.add('active');
+                toggle.classList.add('hidden');
+            }
+        }
+
+        function setBotLanguage(lang) {
+            botLanguage = lang;
+            document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + lang).classList.add('active');
+            document.getElementById('welcomeMessage').textContent = botResponses[lang].welcome;
+            
+            // Test speech when language changes
+            setTimeout(() => {
+                if (lang === 'kn') {
+                    speakText("ನಮಸ್ಕಾರ! ಗಂಧ-ಸಿರಿ AI ಸಹಾಯಕಕ್ಕೆ ಸ್ವಾಗತ.");
+                } else if (lang === 'hi') {
+                    speakText("नमस्ते! गंध-सिरी AI सहायक में आपका स्वागत है।");
+                }
+            }, 500);
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            addMessage(message, 'user');
+            input.value = '';
+            
+            setTimeout(() => {
+                const response = getBotResponse(message);
+                addMessage(response, 'bot');
+                speakText(response);
+            }, 500);
+        }
+
+        function getBotResponse(message) {
+            const msg = message.toLowerCase();
+            const responses = botResponses[botLanguage];
+            if (msg.includes('register') || msg.includes('ನೋಂದಣಿ') || msg.includes('पंजीकरण') || msg.includes('how to register')) return responses.register;
+            if (msg.includes('theft') || msg.includes('stolen') || msg.includes('ಕಳ್ಳತನ') || msg.includes('चोरी')) return responses.theft;
+            if (msg.includes('emergency') || msg.includes('contact') || msg.includes('ತುರ್ತು') || msg.includes('आपातकालीन')) return responses.emergency;
+            return responses.welcome;
+        }
+
+        function addMessage(text, sender) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `message ${sender}`;
+            const listenText = uiTranslations[uiLanguage]?.listenBtn || 'Listen';
+            
+            if (sender === 'bot') {
+                div.innerHTML = `<p class="text-sm">${text}</p><button onclick="speakText('${text.replace(/'/g, "\\'")}')" class="speak-btn"><i class="fas fa-volume-up"></i> ${listenText}</button>`;
+            } else {
+                div.innerHTML = `<p class="text-sm">${text}</p>`;
+            }
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // ============ DATABASE FUNCTIONS ============
+        function generateTreeId() {
+            return 'GS-' + Date.now().toString(36).toUpperCase().slice(-6) + '-' + Math.random().toString(36).toUpperCase().slice(2, 5);
+        }
+
+        function saveTree(e) {
+            e.preventDefault();
+            const tree = {
+                id: generateTreeId(),
+                girth: document.getElementById('girth').value,
+                height: document.getElementById('height').value,
+                age: document.getElementById('age').value,
+                latitude: document.getElementById('latitude').value,
+                longitude: document.getElementById('longitude').value,
+                landmark: document.getElementById('landmark').value,
+                status: 'safe',
+                registeredAt: new Date().toISOString()
+            };
+            trees.push(tree);
+            localStorage.setItem('gandha_trees', JSON.stringify(trees));
+            document.getElementById('treeForm').reset();
+            document.getElementById('photoPreview').classList.add('hidden');
+            
+            const successMsg = uiLanguage === 'kn' ? 'ಮರ ಯಶಸ್ವಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ! ID: ' : (uiLanguage === 'hi' ? 'पेड़ सफलतापूर्वक सहेजा गया! ID: ' : 'Tree saved successfully! ID: ');
+            alert(successMsg + tree.id);
+            updateStats();
+            renderTrees();
+            showPage('trees');
+        }
+
+        function renderTrees() {
+            const container = document.getElementById('treesContainer');
+            if (trees.length === 0) {
+                const noTreesMsg = uiLanguage === 'kn' ? 'ಇನ್ನೂ ಯಾವುದೇ ಮರಗಳು ನೋಂದಾಯಿಸಲಾಗಿಲ್ಲ' : (uiLanguage === 'hi' ? 'अभी तक कोई पेड़ दर्ज नहीं किया गया' : 'No trees registered yet');
+                const registerMsg = uiLanguage === 'kn' ? 'ಮೊದಲ ಮರ ನೋಂದಣಿ ಮಾಡಿ' : (uiLanguage === 'hi' ? 'पहला पेड़ दर्ज करें' : 'Register First Tree');
+                container.innerHTML = `<div class="text-center py-12"><p>${noTreesMsg}</p><button onclick="showPage('register')" class="mt-4 bg-orange-600 text-white px-4 py-2 rounded-lg">${registerMsg}</button></div>`;
+                return;
+            }
+            
+            const girthLabel = uiLanguage === 'kn' ? 'ಸುತ್ತಳತೆ' : (uiLanguage === 'hi' ? 'घेरा' : 'Girth');
+            const heightLabel = uiLanguage === 'kn' ? 'ಎತ್ತರ' : (uiLanguage === 'hi' ? 'ऊंचाई' : 'Height');
+            const ageLabel = uiLanguage === 'kn' ? 'ವಯಸ್ಸು' : (uiLanguage === 'hi' ? 'उम्र' : 'Age');
+            const yearsLabel = uiLanguage === 'kn' ? 'ವರ್ಷಗಳು' : (uiLanguage === 'hi' ? 'साल' : 'years');
+            const locationLabel = uiLanguage === 'kn' ? 'ಸ್ಥಳ' : (uiLanguage === 'hi' ? 'स्थान' : 'Location');
+            
+            container.innerHTML = trees.map(tree => 
+                `<div class="bg-white rounded-xl shadow-md p-4 border">
+                    <div class="font-mono text-sm text-amber-900 mb-2">${tree.id}</div>
+                    <div class="space-y-1 text-sm">
+                        ${girthLabel}: ${tree.girth} cm | ${heightLabel}: ${tree.height} m | ${ageLabel}: ${tree.age} ${yearsLabel}
+                    </div>
+                    ${tree.landmark ? `<div class="text-xs text-blue-600 mt-2"><i class="fas fa-map-pin"></i> ${locationLabel}: ${tree.landmark}</div>` : ''}
+                    <div class="text-xs text-gray-400 mt-2">📅 ${new Date(tree.registeredAt).toLocaleDateString()}</div>
+                </div>`
+            ).join('');
+        }
+
+        function renderTheftCheck() {
+            const list = document.getElementById('theftCheckList');
+            if (trees.length === 0) {
+                list.innerHTML = '<p class="text-center py-8">No trees to check</p>';
+                return;
+            }
+            
+            const presentText = uiLanguage === 'kn' ? 'ಇದೆ' : (uiLanguage === 'hi' ? 'मौजूद' : 'Present');
+            const missingText = uiLanguage === 'kn' ? 'ಕಾಣೆಯಾಗಿದೆ' : (uiLanguage === 'hi' ? 'गायब' : 'Missing');
+            
+            list.innerHTML = trees.map(tree => `<div class="flex justify-between p-4 bg-gray-50 rounded-lg"><span class="font-mono">${tree.id}</span><div><button onclick="markTreeStatus('${tree.id}','present')" class="px-3 py-1 rounded text-sm bg-green-600 text-white mr-2">${presentText}</button><button onclick="markTreeStatus('${tree.id}','missing')" class="px-3 py-1 rounded text-sm bg-red-600 text-white">${missingText}</button></div></div>`).join('');
+        }
+
+        function markTreeStatus(id, status) { 
+            treeChecks[id] = status; 
+            const msg = uiLanguage === 'kn' ? 'ಮರವನ್ನು ಗುರುತಿಸಲಾಗಿದೆ' : (uiLanguage === 'hi' ? 'पेड़ चिह्नित किया गया' : 'Tree marked');
+            alert(`${msg}: ${id} - ${status}`);
+        }
+        
+        function markTheftCheckComplete() {
+            stolenTrees = trees.filter(t => treeChecks[t.id] === 'missing');
+            if (stolenTrees.length > 0) {
+                document.getElementById('stolenAlert').classList.remove('hidden');
+                const stolenListHtml = stolenTrees.map(t => `<div class="bg-red-100 p-3 rounded"><p class="font-bold">${t.id}</p><p class="text-sm">Girth: ${t.girth}cm | Age: ${t.age} years</p></div>`).join('');
+                document.getElementById('stolenTreesList').innerHTML = stolenListHtml;
+                
+                const stolenMsg = uiLanguage === 'kn' ? `${stolenTrees.length} ಮರ(ಗಳು) ಕಳವಾಗಿವೆ!` : (uiLanguage === 'hi' ? `${stolenTrees.length} पेड़ चोरी हो गए!` : `${stolenTrees.length} tree(s) reported stolen!`);
+                alert(stolenMsg);
+            } else {
+                const allSafeMsg = uiLanguage === 'kn' ? 'ಎಲ್ಲಾ ಮರಗಳು ಸುರಕ್ಷಿತವಾಗಿವೆ!' : (uiLanguage === 'hi' ? 'सभी पेड़ सुरक्षित हैं!' : 'All trees are safe!');
+                alert(allSafeMsg);
+            }
+        }
+
+        function updateEmergencyContacts() {
+            const area = document.getElementById('areaSelector').value;
+            const manualDiv = document.getElementById('manualContactArea');
+            const container = document.getElementById('emergencyContacts');
+            
+            if (area === 'other') {
+                manualDiv.classList.remove('hidden');
+                container.innerHTML = '<div class="col-span-2 text-center text-gray-500">Add your local contacts above</div>';
+            } else {
+                manualDiv.classList.add('hidden');
+                const contacts = areaContacts[area] || [];
+                container.innerHTML = contacts.map(c => `<div class="contact-card bg-white p-4 rounded-lg border-l-4 ${c.type === 'police' ? 'border-blue-500' : 'border-green-500'} cursor-pointer" onclick="callNumber('${c.phone}')"><h4 class="font-bold ${c.type === 'police' ? 'text-blue-700' : 'text-green-700'}">${c.name}</h4><p class="text-2xl font-bold text-amber-900">${c.phone}</p></div>`).join('');
+            }
+        }
+
+        function addManualContacts() {
+            const data = {
+                policeName: document.getElementById('manualPoliceName').value,
+                policePhone: document.getElementById('manualPolicePhone').value,
+                forestName: document.getElementById('manualForestName').value,
+                forestPhone: document.getElementById('manualForestPhone').value
+            };
+            localStorage.setItem('manual_contacts', JSON.stringify(data));
+            updateEmergencyContacts();
+            const savedMsg = uiLanguage === 'kn' ? 'ಸಂಪರ್ಕಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ!' : (uiLanguage === 'hi' ? 'संपर्क सहेजे गए!' : 'Contacts saved!');
+            alert(savedMsg);
+        }
+
+        function exportData() {
+            const exportData = { trees, alerts, exportedAt: new Date().toISOString() };
+            const dataStr = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gandha_siri_backup_${new Date().toISOString().slice(0,19)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            const exportedMsg = uiLanguage === 'kn' ? 'ಡೇಟಾ ರಫ್ತು ಮಾಡಲಾಗಿದೆ!' : (uiLanguage === 'hi' ? 'डेटा निर्यात किया गया!' : 'Data exported!');
+            alert(exportedMsg);
+        }
+
+        // ============ SOS FUNCTIONS ============
+        function showPanic() { document.getElementById('panicModal').style.display = 'flex'; }
+        function hidePanic() { document.getElementById('panicModal').style.display = 'none'; }
+
+        function playAlertSound(volume = currentVolume) {
+            stopAlertSound();
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.value = 800;
+                gainNode.gain.value = volume;
+                oscillator.start();
+                alertTimeout = setTimeout(() => stopAlertSound(), 60000);
+                currentAlertSound = { oscillator, gainNode, context: audioContext };
+            } catch(e) { console.error('Audio error:', e); }
+        }
+
+        function stopAlertSound() {
+            if (currentAlertSound) {
+                try { currentAlertSound.oscillator.stop(); currentAlertSound.context.close(); } catch(e) {}
+                currentAlertSound = null;
+            }
+            if (alertTimeout) { clearTimeout(alertTimeout); alertTimeout = null; }
+            document.getElementById('volumeControlPanel').classList.remove('active');
+        }
+
+        function showVolumeControl() {
+            const panel = document.getElementById('volumeControlPanel');
+            panel.classList.add('active');
+            const slider = document.getElementById('volumeSliderControl');
+            slider.value = currentVolume * 100;
+            document.getElementById('volumePercent').textContent = Math.round(currentVolume * 100);
+            slider.oninput = function(e) {
+                currentVolume = parseInt(e.target.value) / 100;
+                document.getElementById('volumePercent').textContent = e.target.value;
+                if (currentAlertSound && currentAlertSound.gainNode) {
+                    currentAlertSound.gainNode.gain.value = currentVolume;
+                }
+            };
+        }
+
+        function sendLocationAlert(type) {
+            playAlertSound(currentVolume);
+            showVolumeControl();
+            
+            const alert = {
+                id: Date.now(),
+                type: type,
+                message: `${type.toUpperCase()} ALERT: Suspicious activity detected!`,
+                timestamp: new Date().toLocaleString(),
+                affectedTrees: stolenTrees.length > 0 ? stolenTrees.map(t => t.id).join(', ') : 'Unknown'
+            };
+            alerts.unshift(alert);
+            localStorage.setItem('gandha_alerts', JSON.stringify(alerts));
+            
+            const triggeredMsg = uiLanguage === 'kn' ? 'ಎಚ್ಚರಿಕೆ ಪ್ರಾರಂಭವಾಗಿದೆ!' : (uiLanguage === 'hi' ? 'अलर्ट शुरू हो गया!' : 'Alert triggered!');
+            alert(`🚨 ${triggeredMsg}\nAlert sound playing for 1 minute - use volume control.`);
+            
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            renderAlerts();
+            updateStats();
+            hidePanic();
+        }
+
+        function previewPhoto(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => { document.getElementById('photoPreview').src = e.target.result; document.getElementById('photoPreview').classList.remove('hidden'); };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function getLocation() {
+            navigator.geolocation.getCurrentPosition(p => {
+                document.getElementById('latitude').value = p.coords.latitude.toFixed(6);
+                document.getElementById('longitude').value = p.coords.longitude.toFixed(6);
+            }, () => alert('Location access denied'));
+        }
+
+        function renderAlerts() {
+            const container = document.getElementById('alertsContainer');
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="text-center py-12"><i class="fas fa-bell text-6xl text-orange-200 mb-4"></i><p>No alerts triggered yet</p></div>';
+                return;
+            }
+            container.innerHTML = alerts.slice(0, 10).map(a => `<div class="bg-red-50 border border-red-200 rounded-xl p-4"><div class="flex justify-between"><span class="font-bold text-red-800">${a.type.toUpperCase()}</span><span class="text-xs">${a.timestamp}</span></div><p class="text-red-700 text-sm mt-2">${a.message}</p></div>`).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('treeCount').textContent = trees.length;
+            document.getElementById('safeCount').textContent = trees.filter(t => t.status !== 'stolen').length;
+            document.getElementById('alertCount').textContent = alerts.length;
+        }
+
+        function clearAllAlerts() {
+            const confirmMsg = uiLanguage === 'kn' ? 'ಎಲ್ಲಾ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಅಳಿಸುವುದೇ?' : (uiLanguage === 'hi' ? 'सभी अलर्ट हटाएं?' : 'Clear all alerts?');
+            if (confirm(confirmMsg)) {
+                alerts = [];
+                localStorage.setItem('gandha_alerts', '[]');
+                renderAlerts();
+                updateStats();
+            }
+        }
+
+        function callNumber(phone) { 
+            const callingMsg = uiLanguage === 'kn' ? `${phone} ಗೆ ಕರೆ ಮಾಡಲಾಗುತ್ತಿದೆ...` : (uiLanguage === 'hi' ? `${phone} पर कॉल कर रहे हैं...` : `Calling ${phone}...`);
+            alert(callingMsg); 
+        }
+        
+        function viewActiveAlert() { showPage('alerts'); }
+
+        // Initialize
+        updateStats();
+        renderAlerts();
+        renderTrees();
+        showPage('home');
+        changeUILanguage('en');
+        setBotLanguage('kn');
+    </script>
+</body>
+</html>
